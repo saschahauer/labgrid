@@ -782,6 +782,7 @@ Used by:
   - `IMXUSBDriver`_
   - `UUUDriver`_
   - `BDIMXUSBDriver`_
+  - `CommandBootstrapDriver`_
 
 MXSUSBLoader
 ~~~~~~~~~~~~
@@ -801,6 +802,7 @@ Used by:
   - `MXSUSBDriver`_
   - `IMXUSBDriver`_
   - `UUUDriver`_
+  - `CommandBootstrapDriver`_
 
 RKUSBLoader
 ~~~~~~~~~~~
@@ -818,6 +820,7 @@ Arguments:
 
 Used by:
   - `RKUSBDriver`_
+  - `CommandBootstrapDriver`_
 
 NetworkMXSUSBLoader
 ~~~~~~~~~~~~~~~~~~~
@@ -2919,6 +2922,74 @@ Arguments:
   - image (str): optional, key in :ref:`images <labgrid-device-config-images>` containing the path
     of an image to bootstrap onto the target
   - script (str): optional, run built-in script with ``uuu -b``, called with image as arg0
+
+CommandBootstrapDriver
+~~~~~~~~~~~~~~~~~~~~~~
+A :any:`CommandBootstrapDriver` is used to upload an image into a device in a
+USB loader state by running a configurable command.
+The dedicated loader drivers above differ mostly in the tool they run and in
+how they pass the image and the USB device to it.
+This driver takes the command from the configuration instead, so any loader
+tool can be used without a dedicated driver.
+
+Each element of ``cmd`` is a Python format string.
+The following placeholders are replaced before the command is run:
+
+- ``{image}``: path of the image on the host the loader is attached to
+- ``{path}``: USB path of the loader device, e.g. ``1-1.2``
+- ``{busnum}``, ``{devnum}``: USB bus and device number of the loader device
+- ``{vendor_id}``, ``{model_id}``: USB IDs of the loader device as integers
+
+Format specifications can be used, e.g. ``{busnum:03d}`` or
+``{vendor_id:04x}``.
+Literal braces are written as ``{{`` and ``}}``.
+Unknown placeholders are rejected when the configuration is loaded.
+The first element of ``cmd`` is the tool, which is looked up in the
+``tools`` section of the environment and takes no placeholders.
+
+Binds to:
+  loader:
+    - `IMXUSBLoader`_
+    - `NetworkIMXUSBLoader`_
+    - `MXSUSBLoader`_
+    - `NetworkMXSUSBLoader`_
+    - `RKUSBLoader`_
+    - `NetworkRKUSBLoader`_
+
+Implements:
+  - :any:`BootstrapProtocol`
+
+.. code-block:: yaml
+
+   targets:
+     main:
+       drivers:
+         CommandBootstrapDriver:
+           cmd: ['rk-usb-loader', '{image}']
+           image: 'mybootloaderkey'
+           retry_timeout: 3.0
+
+   images:
+     mybootloaderkey: 'path/to/mybootloader.img'
+
+   tools:
+     rk-usb-loader: '/opt/barebox/bin/rk-usb-loader'
+
+A tool that needs to know which USB device to use gets it from the bound
+resource:
+
+.. code-block:: yaml
+
+   CommandBootstrapDriver:
+     cmd: ['imx-usb-loader', '-p', '{path}', '-c', '{image}']
+
+Arguments:
+  - cmd (list of str): the command to run, see above
+  - image (str): optional, key in :ref:`images <labgrid-device-config-images>` containing the path
+    of an image to bootstrap onto the target
+  - retry_timeout (float, default=0.0): optional, retry the command until it
+    succeeds or this many seconds have passed, for loaders that enumerate
+    before they accept transfers
 
 USBStorageDriver
 ~~~~~~~~~~~~~~~~

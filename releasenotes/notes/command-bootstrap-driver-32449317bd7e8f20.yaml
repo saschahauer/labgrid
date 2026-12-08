@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    The new ``CommandBootstrapDriver`` bootstraps a device by running a
+    command from the configuration, with placeholders for the image path and
+    the USB path, bus/device number and IDs of the bound loader resource. It
+    binds to all USB loader resources, so loader tools such as barebox'
+    ``rk-usb-loader`` can be used without a dedicated driver.
