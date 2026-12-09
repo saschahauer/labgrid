@@ -45,6 +45,7 @@ class ManagedFile:
         self.hash = None
         self.rpath = None
         self._on_nfs_cached = None
+        self._remote_user = None
 
     def sync_to_resource(self, symlink=None):
         """sync the file to the host specified in a resource
@@ -166,4 +167,22 @@ class ManagedFile:
         return self.hash
 
     def get_user_cache_path(self):
+        """Retrieve the per-user cache directory on the host of the resource
+
+        For a NetworkResource this is named after the user the SSH connection
+        logs in as on the exporter, which can differ from the local user (e.g.
+        via ``User`` in the SSH config). The directory is created by that
+        remote user, so naming it after the local user can collide with a
+        directory owned by someone else in the world-writable, sticky
+        ``/var/cache/labgrid``.
+
+        Returns:
+            str: path to the user cache directory
+        """
+        if isinstance(self.resource, NetworkResource):
+            if self._remote_user is None:
+                conn = sshmanager.open(self.resource.host)
+                self._remote_user = conn.run_check("id -un")[0].strip()
+            return f"/var/cache/labgrid/{self._remote_user}"
+
         return f"/var/cache/labgrid/{get_user()}"

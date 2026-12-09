@@ -10,6 +10,7 @@ from shutil import which
 import attr
 import pytest
 import logging
+from unittest.mock import MagicMock
 
 from labgrid.util import diff_dict, flat_dict, filter_dict
 from labgrid.util.helper import get_free_port
@@ -321,6 +322,28 @@ Test
     assert os.path.isfile(f"/var/cache/labgrid/{getpass.getuser()}/{hash}/test")
     assert hash == mf.get_hash()
     assert f"/var/cache/labgrid/{getpass.getuser()}/{hash}/test" == mf.get_remote_path()
+
+def test_remote_managedfile_remote_user(target, tmpdir, monkeypatch):
+    """The cache directory is named after the user on the exporter, not the local user"""
+    res = NetworkResource(target, "test", "exporter.example")
+    t = tmpdir.join("test")
+    t.write("Test\n")
+
+    conn = MagicMock()
+    conn.run_check.side_effect = lambda cmd: ["remoteuser\n"] if cmd == "id -un" else []
+    monkeypatch.setattr(sshmanager, "open", lambda host: conn)
+    monkeypatch.setenv("USER", "localuser")
+
+    mf = ManagedFile(t, res, detect_nfs=False)
+    mf.sync_to_resource()
+
+    rpath = f"/var/cache/labgrid/remoteuser/{mf.get_hash()}/"
+    conn.run_check.assert_any_call(f"mkdir -p {rpath}")
+    conn.put_file.assert_called_once_with(str(t), f"{rpath}test")
+    assert mf.get_remote_path() == f"{rpath}test"
+    assert mf.get_user_cache_path() == "/var/cache/labgrid/remoteuser"
+    # the remote user is queried only once
+    assert [c.args for c in conn.run_check.call_args_list].count(("id -un",)) == 1
 
 @pytest.mark.localsshmanager
 def test_remote_managedfile_on_nfs(target, tmpdir):
